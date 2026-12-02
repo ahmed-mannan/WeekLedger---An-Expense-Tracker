@@ -6,6 +6,368 @@
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* ==========================================================================
+   Theme Token System (Default preserved 100% + Retro, Gaming, Aesthetic, Cyber)
+   ========================================================================== */
+
+:root,
+html[data-theme="default"] {
+  --wl-bg: #fafafa;
+  --wl-bg-image: none;
+  --wl-bg-size: auto;
+  --wl-header: rgba(255, 255, 255, 0.95);
+  --wl-surface: #ffffff;
+  --wl-surface-muted: #f4f4f5;
+  --wl-surface-subtle: #fafafa;
+  --wl-border: rgba(228, 228, 231, 0.9);
+  --wl-border-strong: #d4d4d8;
+  --wl-divider: #f4f4f5;
+  --wl-text: #18181b;
+  --wl-text-muted: #71717a;
+  --wl-accent: #047857;
+  --wl-accent-hover: #065f46;
+  --wl-accent-fg: #ffffff;
+  --wl-accent-soft: #ecfdf5;
+  --wl-accent-text: #047857;
+  --wl-danger: #e11d48;
+  --wl-table-banner: #18181b;
+  --wl-table-banner-fg: #fafafa;
+  --wl-table-head: #fafafa;
+  --wl-pie-needs: #2563eb;
+  --wl-pie-wants: #d97706;
+  --wl-pie-savings: #059669;
+  --wl-pie-track: #f4f4f5;
+  --wl-font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --wl-font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --wl-font-num: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --wl-radius-card: 1rem;
+  --wl-radius-control: 0.75rem;
+  --wl-border-width: 1px;
+  --wl-card-shadow: none;
+  --wl-btn-shadow: none;
+  --wl-btn-active-transform: scale(0.99);
+  --wl-card-anim: none;
+}
+
+html.dark,
+html.dark[data-theme="default"] {
+  --wl-bg: #09090b;
+  --wl-header: rgba(17, 17, 19, 0.95);
+  --wl-surface: #111113;
+  --wl-surface-muted: #18181b;
+  --wl-surface-subtle: rgba(24, 24, 27, 0.55);
+  --wl-border: #27272a;
+  --wl-border-strong: #3f3f46;
+  --wl-divider: rgba(39, 39, 42, 0.8);
+  --wl-text: #fafafa;
+  --wl-text-muted: #a1a1aa;
+  --wl-accent: #10b981;
+  --wl-accent-hover: #34d399;
+  --wl-accent-fg: #09090b;
+  --wl-accent-soft: rgba(6, 78, 59, 0.55);
+  --wl-accent-text: #34d399;
+  --wl-danger: #fb7185;
+  --wl-table-banner: #09090b;
+  --wl-table-banner-fg: #fafafa;
+  --wl-table-head: rgba(24, 24, 27, 0.8);
+  --wl-pie-needs: #3b82f6;
+  --wl-pie-wants: #f59e0b;
+  --wl-pie-savings: #10b981;
+  --wl-pie-track: #27272a;
+  color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------
+   RETRO — Warm Vintage Print Ledger
+   -------------------------------------------------------------------------- */
+html[data-theme="retro"] {
+  --wl-bg: #f3ede0;
+  --wl-bg-image: radial-gradient(rgba(107, 91, 78, 0.14) 1px, transparent 1px);
+  --wl-bg-size: 18px 18px;
+  --wl-header: rgba(255, 253, 248, 0.96);
+  --wl-surface: #fffdf8;
+  --wl-surface-muted: #eae1cf;
+  --wl-surface-subtle: #f7f2e7;
+  --wl-border: #2c221e;
+  --wl-border-strong: #2c221e;
+  --wl-divider: rgba(44, 34, 30, 0.18);
+  --wl-text: #221b17;
+  --wl-text-muted: #645446;
+  --wl-accent: #c2410c;
+  --wl-accent-hover: #9a3412;
+  --wl-accent-fg: #fffdf8;
+  --wl-accent-soft: #ffedd5;
+  --wl-accent-text: #b43b09;
+  --wl-danger: #b91c1c;
+  --wl-table-banner: #2c221e;
+  --wl-table-banner-fg: #fffdf8;
+  --wl-table-head: #f2eadb;
+  --wl-pie-needs: #1d4ed8;
+  --wl-pie-wants: #d97706;
+  --wl-pie-savings: #15803d;
+  --wl-pie-track: #e6dcc8;
+  --wl-font-display: "Fraunces", Georgia, serif;
+  --wl-font-sans: "Manrope", ui-sans-serif, sans-serif;
+  --wl-font-num: "JetBrains Mono", ui-monospace, monospace;
+  --wl-radius-card: 0.5rem;
+  --wl-radius-control: 0.375rem;
+  --wl-border-width: 1.5px;
+  --wl-card-shadow: 3px 3px 0px #2c221e;
+  --wl-btn-shadow: 2px 2px 0px #2c221e;
+  --wl-btn-active-transform: translate(2px, 2px);
+  --wl-card-anim: wlRetroEnter 200ms steps(6, end);
+}
+
+html.dark[data-theme="retro"] {
+  --wl-bg: #1a1512;
+  --wl-bg-image: radial-gradient(rgba(214, 190, 156, 0.1) 1px, transparent 1px);
+  --wl-bg-size: 18px 18px;
+  --wl-header: rgba(36, 29, 24, 0.96);
+  --wl-surface: #241d18;
+  --wl-surface-muted: #332922;
+  --wl-surface-subtle: #2b221c;
+  --wl-border: #bfa37e;
+  --wl-border-strong: #d4b995;
+  --wl-divider: rgba(191, 163, 126, 0.22);
+  --wl-text: #f6efe2;
+  --wl-text-muted: #c4b39e;
+  --wl-accent: #fb923c;
+  --wl-accent-hover: #fdba74;
+  --wl-accent-fg: #1a1512;
+  --wl-accent-soft: rgba(194, 65, 12, 0.28);
+  --wl-accent-text: #fdba74;
+  --wl-danger: #f87171;
+  --wl-table-banner: #14100d;
+  --wl-table-banner-fg: #f6efe2;
+  --wl-table-head: #2e251f;
+  --wl-pie-needs: #60a5fa;
+  --wl-pie-wants: #fbbf24;
+  --wl-pie-savings: #4ade80;
+  --wl-pie-track: #332922;
+  --wl-card-shadow: 3px 3px 0px #0b0806;
+  --wl-btn-shadow: 2px 2px 0px #0b0806;
+}
+
+/* --------------------------------------------------------------------------
+   GAMING — Tactical Arcade HUD
+   -------------------------------------------------------------------------- */
+html[data-theme="gaming"] {
+  --wl-bg: #ebf0f7;
+  --wl-bg-image: linear-gradient(to right, rgba(79, 70, 229, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(79, 70, 229, 0.05) 1px, transparent 1px);
+  --wl-bg-size: 24px 24px;
+  --wl-header: rgba(255, 255, 255, 0.95);
+  --wl-surface: #ffffff;
+  --wl-surface-muted: #e2e8f0;
+  --wl-surface-subtle: #f4f7fb;
+  --wl-border: #94a3b8;
+  --wl-border-strong: #475569;
+  --wl-divider: #e2e8f0;
+  --wl-text: #0f172a;
+  --wl-text-muted: #475569;
+  --wl-accent: #4f46e5;
+  --wl-accent-hover: #4338ca;
+  --wl-accent-fg: #ffffff;
+  --wl-accent-soft: #eef2ff;
+  --wl-accent-text: #4338ca;
+  --wl-danger: #e11d48;
+  --wl-table-banner: #0f172a;
+  --wl-table-banner-fg: #f8fafc;
+  --wl-table-head: #f1f5f9;
+  --wl-pie-needs: #2563eb;
+  --wl-pie-wants: #f59e0b;
+  --wl-pie-savings: #16a34a;
+  --wl-pie-track: #e2e8f0;
+  --wl-font-display: "Chakra Petch", ui-sans-serif, sans-serif;
+  --wl-font-sans: "Manrope", ui-sans-serif, sans-serif;
+  --wl-font-num: "JetBrains Mono", ui-monospace, monospace;
+  --wl-radius-card: 0.625rem;
+  --wl-radius-control: 0.5rem;
+  --wl-border-width: 1.5px;
+  --wl-card-shadow: 0 4px 0 0 #cbd5e1;
+  --wl-btn-shadow: 0 3px 0 0 #312e81;
+  --wl-btn-active-transform: translateY(2px);
+  --wl-card-anim: wlHudEnter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark[data-theme="gaming"] {
+  --wl-bg: #0a0e17;
+  --wl-bg-image: linear-gradient(to right, rgba(132, 204, 22, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(132, 204, 22, 0.05) 1px, transparent 1px);
+  --wl-bg-size: 24px 24px;
+  --wl-header: rgba(18, 24, 38, 0.95);
+  --wl-surface: #121826;
+  --wl-surface-muted: #1b2438;
+  --wl-surface-subtle: #161e2e;
+  --wl-border: #2a3650;
+  --wl-border-strong: #3d4f73;
+  --wl-divider: rgba(42, 54, 80, 0.85);
+  --wl-text: #f8fafc;
+  --wl-text-muted: #94a3b8;
+  --wl-accent: #84cc16;
+  --wl-accent-hover: #a3e635;
+  --wl-accent-fg: #0a0e17;
+  --wl-accent-soft: rgba(132, 204, 22, 0.16);
+  --wl-accent-text: #a3e635;
+  --wl-danger: #fb7185;
+  --wl-table-banner: #070a11;
+  --wl-table-banner-fg: #f8fafc;
+  --wl-table-head: #192235;
+  --wl-pie-needs: #38bdf8;
+  --wl-pie-wants: #fbbf24;
+  --wl-pie-savings: #84cc16;
+  --wl-pie-track: #1b2438;
+  --wl-card-shadow: 0 4px 0 0 #05070c, 0 0 18px -6px rgba(132, 204, 22, 0.15);
+  --wl-btn-shadow: 0 3px 0 0 #3f6212;
+}
+
+/* --------------------------------------------------------------------------
+   AESTHETIC — Matcha & Editorial Linen
+   -------------------------------------------------------------------------- */
+html[data-theme="aesthetic"] {
+  --wl-bg: #f6f3ec;
+  --wl-bg-image: radial-gradient(circle at 20% 0%, rgba(139, 184, 154, 0.14), transparent 45%);
+  --wl-bg-size: 100% 100%;
+  --wl-header: rgba(252, 251, 248, 0.94);
+  --wl-surface: #fcfbf8;
+  --wl-surface-muted: #ece7dc;
+  --wl-surface-subtle: #f4f0e7;
+  --wl-border: #dfd8ca;
+  --wl-border-strong: #c6bca9;
+  --wl-divider: #ece6d9;
+  --wl-text: #272b24;
+  --wl-text-muted: #646a5e;
+  --wl-accent: #3d634c;
+  --wl-accent-hover: #2f4e3b;
+  --wl-accent-fg: #fcfbf8;
+  --wl-accent-soft: #e7efe9;
+  --wl-accent-text: #355943;
+  --wl-danger: #b45353;
+  --wl-table-banner: #2f3b32;
+  --wl-table-banner-fg: #fcfbf8;
+  --wl-table-head: #f4f0e7;
+  --wl-pie-needs: #5b7c99;
+  --wl-pie-wants: #c98a5b;
+  --wl-pie-savings: #4a7c59;
+  --wl-pie-track: #ece7dc;
+  --wl-font-display: "Fraunces", Georgia, serif;
+  --wl-font-sans: "DM Sans", ui-sans-serif, sans-serif;
+  --wl-font-num: "DM Sans", ui-sans-serif, sans-serif;
+  --wl-radius-card: 1.375rem;
+  --wl-radius-control: 0.9rem;
+  --wl-border-width: 1px;
+  --wl-card-shadow: 0 10px 26px -14px rgba(55, 65, 50, 0.16);
+  --wl-btn-shadow: none;
+  --wl-btn-active-transform: scale(0.985);
+  --wl-card-anim: wlEditorialEnter 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark[data-theme="aesthetic"] {
+  --wl-bg: #121512;
+  --wl-bg-image: radial-gradient(circle at 20% 0%, rgba(139, 184, 154, 0.08), transparent 50%);
+  --wl-bg-size: 100% 100%;
+  --wl-header: rgba(25, 29, 25, 0.94);
+  --wl-surface: #191d19;
+  --wl-surface-muted: #232923;
+  --wl-surface-subtle: #1e231e;
+  --wl-border: #2d352d;
+  --wl-border-strong: #3e493e;
+  --wl-divider: rgba(45, 53, 45, 0.85);
+  --wl-text: #eff2ed;
+  --wl-text-muted: #9fa89b;
+  --wl-accent: #8bb89a;
+  --wl-accent-hover: #a2cbb0;
+  --wl-accent-fg: #101410;
+  --wl-accent-soft: rgba(139, 184, 154, 0.16);
+  --wl-accent-text: #9bc6aa;
+  --wl-danger: #e28787;
+  --wl-table-banner: #101410;
+  --wl-table-banner-fg: #eff2ed;
+  --wl-table-head: #202620;
+  --wl-pie-needs: #7aa0c2;
+  --wl-pie-wants: #dda175;
+  --wl-pie-savings: #8bb89a;
+  --wl-pie-track: #232923;
+  --wl-card-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+   CYBER — Obsidian Terminal Grid
+   -------------------------------------------------------------------------- */
+html[data-theme="cyber"] {
+  --wl-bg: #edf4f8;
+  --wl-bg-image: linear-gradient(to right, rgba(14, 116, 144, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 116, 144, 0.07) 1px, transparent 1px);
+  --wl-bg-size: 28px 28px;
+  --wl-header: rgba(249, 252, 254, 0.95);
+  --wl-surface: #f9fcfe;
+  --wl-surface-muted: #e1ecf2;
+  --wl-surface-subtle: #f1f7fa;
+  --wl-border: #9ec0d1;
+  --wl-border-strong: #558ea8;
+  --wl-divider: #d3e4ed;
+  --wl-text: #0b1721;
+  --wl-text-muted: #415a6b;
+  --wl-accent: #0e7490;
+  --wl-accent-hover: #155e75;
+  --wl-accent-fg: #ffffff;
+  --wl-accent-soft: #cffafe;
+  --wl-accent-text: #0e7490;
+  --wl-danger: #dc2626;
+  --wl-table-banner: #0b1721;
+  --wl-table-banner-fg: #e6f4f8;
+  --wl-table-head: #e9f2f7;
+  --wl-pie-needs: #0284c7;
+  --wl-pie-wants: #d97706;
+  --wl-pie-savings: #0d9488;
+  --wl-pie-track: #dce9f0;
+  --wl-font-display: "Chakra Petch", ui-sans-serif, sans-serif;
+  --wl-font-sans: "DM Sans", ui-sans-serif, sans-serif;
+  --wl-font-num: "JetBrains Mono", ui-monospace, monospace;
+  --wl-radius-card: 0.375rem;
+  --wl-radius-control: 0.25rem;
+  --wl-border-width: 1px;
+  --wl-card-shadow: 0 0 0 1px rgba(14, 116, 144, 0.08);
+  --wl-btn-shadow: none;
+  --wl-btn-active-transform: scale(0.985);
+  --wl-card-anim: wlCyberEnter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark[data-theme="cyber"] {
+  --wl-bg: #05080f;
+  --wl-bg-image: linear-gradient(to right, rgba(0, 212, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 212, 184, 0.055) 1px, transparent 1px);
+  --wl-bg-size: 28px 28px;
+  --wl-header: rgba(11, 17, 30, 0.94);
+  --wl-surface: #0b111e;
+  --wl-surface-muted: #111b2e;
+  --wl-surface-subtle: #0e1626;
+  --wl-border: #1e324d;
+  --wl-border-strong: #2d4c73;
+  --wl-divider: rgba(30, 50, 77, 0.85);
+  --wl-text: #e6f4f8;
+  --wl-text-muted: #84a3b8;
+  --wl-accent: #00d4b8;
+  --wl-accent-hover: #2ce8ce;
+  --wl-accent-fg: #041014;
+  --wl-accent-soft: rgba(0, 212, 184, 0.14);
+  --wl-accent-text: #2ce8ce;
+  --wl-danger: #fb7185;
+  --wl-table-banner: #04070d;
+  --wl-table-banner-fg: #2ce8ce;
+  --wl-table-head: #111b2e;
+  --wl-pie-needs: #38bdf8;
+  --wl-pie-wants: #f59e0b;
+  --wl-pie-savings: #00d4b8;
+  --wl-pie-track: #111b2e;
+  --wl-card-shadow: 0 0 24px -10px rgba(0, 212, 184, 0.22);
+  --wl-btn-shadow: 0 0 14px -4px rgba(0, 212, 184, 0.4);
+}
+
+/* ==========================================================================
+   Base & Typography
+   ========================================================================== */
+
 @layer base {
   html,
   body {
@@ -14,40 +376,279 @@
   }
 
   html {
-    font-family: var(--font-sans);
-    color: #18181b;
-    background-color: #fafafa;
-  }
-
-  html.dark {
-    color: #fafafa;
-    background-color: #09090b;
-    color-scheme: dark;
+    font-family: var(--wl-font-sans);
+    color: var(--wl-text);
+    background-color: var(--wl-bg);
   }
 
   h1, h2, h3, h4 {
-    font-family: var(--font-display);
+    font-family: var(--wl-font-display);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-family: var(--wl-font-num);
 }
 
-/* Official Google Sign-In Material Button */
+/* ==========================================================================
+   Theme-Driven Semantic Surfaces & Controls
+   ========================================================================== */
+
+.wl-canvas {
+  background-color: var(--wl-bg);
+  background-image: var(--wl-bg-image);
+  background-size: var(--wl-bg-size);
+  color: var(--wl-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.wl-header {
+  background-color: var(--wl-header);
+  border-color: var(--wl-border);
+  border-bottom-width: var(--wl-border-width);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+.wl-dropdown-bar {
+  background-color: var(--wl-surface);
+  border-color: var(--wl-border);
+}
+
+.wl-card {
+  background-color: var(--wl-surface);
+  border: var(--wl-border-width) solid var(--wl-border);
+  border-radius: var(--wl-radius-card);
+  box-shadow: var(--wl-card-shadow);
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.wl-subcard {
+  background-color: var(--wl-surface-subtle);
+  border: var(--wl-border-width) solid var(--wl-border);
+  border-radius: var(--wl-radius-control);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.wl-muted-group {
+  background-color: var(--wl-surface-muted);
+  border-radius: var(--wl-radius-control);
+}
+
+.wl-tab-active {
+  background-color: var(--wl-surface);
+  color: var(--wl-text);
+  border-radius: calc(var(--wl-radius-control) - 4px);
+}
+
+.wl-tab-inactive {
+  color: var(--wl-text-muted);
+  border-radius: calc(var(--wl-radius-control) - 4px);
+}
+
+.wl-tab-inactive:hover {
+  color: var(--wl-text);
+}
+
+.wl-input {
+  background-color: var(--wl-surface);
+  color: var(--wl-text);
+  border: var(--wl-border-width) solid var(--wl-border-strong);
+  border-radius: var(--wl-radius-control);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.wl-input:focus {
+  outline: none;
+  border-color: var(--wl-accent);
+  box-shadow: 0 0 0 3px var(--wl-accent-soft);
+}
+
+.wl-btn-primary {
+  background-color: var(--wl-accent);
+  color: var(--wl-accent-fg);
+  border-radius: var(--wl-radius-control);
+  box-shadow: var(--wl-btn-shadow);
+  transition: background-color 160ms ease, transform 120ms ease, box-shadow 160ms ease;
+}
+
+.wl-btn-primary:hover:not(:disabled) {
+  background-color: var(--wl-accent-hover);
+}
+
+.wl-btn-primary:active:not(:disabled) {
+  transform: var(--wl-btn-active-transform);
+}
+
+.wl-btn-secondary {
+  background-color: var(--wl-surface);
+  color: var(--wl-text);
+  border: var(--wl-border-width) solid var(--wl-border-strong);
+  border-radius: var(--wl-radius-control);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+.wl-btn-secondary:hover:not(:disabled) {
+  background-color: var(--wl-surface-muted);
+}
+
+.wl-btn-secondary:active:not(:disabled) {
+  transform: var(--wl-btn-active-transform);
+}
+
+.wl-nav-active {
+  background-color: var(--wl-accent-soft);
+  color: var(--wl-accent-text);
+  border-radius: var(--wl-radius-control);
+}
+
+.wl-nav-inactive {
+  color: var(--wl-text-muted);
+  border-radius: var(--wl-radius-control);
+}
+
+.wl-nav-inactive:hover {
+  background-color: var(--wl-surface-muted);
+  color: var(--wl-text);
+}
+
+.wl-text {
+  color: var(--wl-text);
+}
+
+.wl-text-muted {
+  color: var(--wl-text-muted);
+}
+
+.wl-accent-text {
+  color: var(--wl-accent-text);
+}
+
+.wl-danger-text {
+  color: var(--wl-danger);
+}
+
+.wl-divider {
+  border-color: var(--wl-divider);
+}
+
+.wl-table-wrap {
+  border: var(--wl-border-width) solid var(--wl-border);
+  border-radius: var(--wl-radius-control);
+}
+
+.wl-table-banner {
+  background-color: var(--wl-table-banner);
+  color: var(--wl-table-banner-fg);
+  border-bottom: var(--wl-border-width) solid var(--wl-border);
+}
+
+.wl-table-head {
+  background-color: var(--wl-table-head);
+  color: var(--wl-text-muted);
+  border-bottom: var(--wl-border-width) solid var(--wl-border);
+}
+
+.wl-table-row {
+  background-color: var(--wl-surface);
+}
+
+.wl-table-row:hover {
+  background-color: var(--wl-surface-subtle);
+}
+
+.wl-dot-needs {
+  background-color: var(--wl-pie-needs);
+}
+
+.wl-dot-wants {
+  background-color: var(--wl-pie-wants);
+}
+
+.wl-dot-savings {
+  background-color: var(--wl-pie-savings);
+}
+
+.wl-pie-track {
+  stroke: var(--wl-pie-track);
+}
+
+/* ==========================================================================
+   Theme Keyframe Animations (Respecting prefers-reduced-motion)
+   ========================================================================== */
+
+@keyframes wlRetroEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wlHudEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wlEditorialEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wlCyberEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-theme="default"]) .wl-card {
+    animation: var(--wl-card-anim);
+  }
+
+  html[data-theme="aesthetic"] .wl-subcard:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* ==========================================================================
+   Official Google Sign-In Material Button
+   ========================================================================== */
+
 .gsi-material-button {
   -moz-user-select: none;
   -webkit-user-select: none;
   -ms-user-select: none;
   -webkit-appearance: none;
-  background-color: #ffffff;
+  background-color: var(--wl-surface);
   background-image: none;
-  border: 1px solid #d4d4d8;
-  border-radius: 10px;
+  border: var(--wl-border-width) solid var(--wl-border-strong);
+  border-radius: var(--wl-radius-control);
+  box-shadow: var(--wl-btn-shadow);
   box-sizing: border-box;
-  color: #18181b;
+  color: var(--wl-text);
   cursor: pointer;
-  font-family: var(--font-sans);
+  font-family: var(--wl-font-sans);
   font-size: 14px;
   font-weight: 500;
   height: 44px;
@@ -59,6 +660,7 @@
   text-align: center;
   transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms ease,
     box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
   vertical-align: middle;
   white-space: nowrap;
@@ -67,25 +669,17 @@
   justify-content: center;
 }
 
-.dark .gsi-material-button {
-  background-color: #18181b;
-  border-color: #3f3f46;
-  color: #fafafa;
-}
-
 .gsi-material-button:hover:not(:disabled) {
-  background-color: #f4f4f5;
-  border-color: #a1a1aa;
-  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.08);
+  background-color: var(--wl-surface-muted);
+  border-color: var(--wl-accent);
 }
 
-.dark .gsi-material-button:hover:not(:disabled) {
-  background-color: #27272a;
-  border-color: #52525b;
+.gsi-material-button:active:not(:disabled) {
+  transform: var(--wl-btn-active-transform);
 }
 
 .gsi-material-button:focus-visible {
-  outline: 2px solid #059669;
+  outline: 2px solid var(--wl-accent);
   outline-offset: 2px;
 }
 

@@ -28,6 +28,32 @@ export const TRANSACTIONS_HEADERS_V2 = [
   'Note',
 ];
 
+export function sanitizeSpreadsheetUrl(
+  rawUrl: string | undefined,
+  spreadsheetId: string
+): string {
+  const fallback = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+    spreadsheetId
+  )}/edit`;
+  if (!rawUrl) return fallback;
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'docs.google.com' &&
+      parsed.pathname.startsWith('/spreadsheets/')
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return fallback;
+}
+
+const DEFAULT_TIMEOUT_MS = 12000;
+const TRANSIENT_RETRY_STATUSES = new Set([429, 502, 503, 504]);
+
 export class AuthExpiredError extends Error {
   constructor(
     message = 'Your Google session expired. Please sign in again to sync.'
@@ -37,38 +63,111 @@ export class AuthExpiredError extends Error {
   }
 }
 
+export class SheetNotFoundError extends Error {
+  constructor(
+    message = 'Spreadsheet or expected tabs could not be found.'
+  ) {
+    super(message);
+    this.name = 'SheetNotFoundError';
+  }
+}
+
+export class RequestTimeoutError extends Error {
+  constructor(
+    message = 'Google Sheets took too long to respond. Check your mobile signal and tap Retry Sync.'
+  ) {
+    super(message);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function googleFetch(
   url: string,
   accessToken: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS
 ): Promise<Response> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-    },
-  });
+  const method = (init.method ?? 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 2 : 1;
 
-  if (res.status === 401) {
-    throw new AuthExpiredError();
-  }
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
-  if (!res.ok) {
-    let detail = `Google API error (${res.status})`;
     try {
-      const json = await res.json();
-      if (json?.error?.message) {
-        detail = json.error.message;
+      const res = await fetch(url, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          ...(init.headers ?? {}),
+        },
+      });
+
+      if (res.status === 401) {
+        throw new AuthExpiredError();
       }
-    } catch {
-      // ignore non-json error bodies
+
+      if (res.status === 404) {
+        throw new SheetNotFoundError();
+      }
+
+      if (
+        !res.ok &&
+        attempt < maxAttempts &&
+        TRANSIENT_RETRY_STATUSES.has(res.status)
+      ) {
+        await waitMs(450);
+        continue;
+      }
+
+      if (!res.ok) {
+        let detail = `Google API error (${res.status})`;
+        try {
+          const json = await res.json();
+          if (json?.error?.message) {
+            detail = json.error.message;
+          }
+        } catch {
+          // ignore non-json error bodies
+        }
+        if (res.status === 400 && /unable to parse range/i.test(detail)) {
+          throw new SheetNotFoundError(detail);
+        }
+        throw new Error(detail);
+      }
+
+      return res;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new RequestTimeoutError();
+      }
+
+      const isTransientNetworkError =
+        err instanceof TypeError && attempt < maxAttempts;
+      if (isTransientNetworkError) {
+        await waitMs(450);
+        continue;
+      }
+
+      if (err instanceof TypeError) {
+        throw new Error(
+          'Network error reaching Google Sheets. Check your internet connection and try again.'
+        );
+      }
+
+      throw err;
+    } finally {
+      clearTimeout(timerId);
     }
-    throw new Error(detail);
   }
 
-  return res;
+  throw new Error('Unable to reach Google Sheets.');
 }
 
 interface DriveFileItem {
@@ -228,9 +327,10 @@ async function ensureRequiredTabs(
 
   return {
     spreadsheetId: updatedInfo.spreadsheetId,
-    spreadsheetUrl:
-      updatedInfo.spreadsheetUrl ||
-      `https://docs.google.com/spreadsheets/d/${updatedInfo.spreadsheetId}/edit`,
+    spreadsheetUrl: sanitizeSpreadsheetUrl(
+      updatedInfo.spreadsheetUrl,
+      updatedInfo.spreadsheetId
+    ),
     title: updatedInfo.properties?.title || SPREADSHEET_TITLE,
     transactionsSheetId,
     schemaVersion,
@@ -347,9 +447,10 @@ export async function findOrCreateTrackerSpreadsheet(
 
   return {
     spreadsheetId: created.spreadsheetId,
-    spreadsheetUrl:
-      created.spreadsheetUrl ||
-      `https://docs.google.com/spreadsheets/d/${created.spreadsheetId}/edit`,
+    spreadsheetUrl: sanitizeSpreadsheetUrl(
+      created.spreadsheetUrl,
+      created.spreadsheetId
+    ),
     title: SPREADSHEET_TITLE,
     transactionsSheetId: txSheetId,
     schemaVersion: 'v2-8col',

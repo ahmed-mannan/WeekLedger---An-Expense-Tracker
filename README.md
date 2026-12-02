@@ -70,13 +70,15 @@ Because WeekLedger uses client-side Google Sign-In and communicates directly wit
 3. **Authorize Your Vercel Domain in Firebase**:
    - Open the [Firebase Console](https://console.firebase.google.com/) → **Authentication → Settings → Authorized domains**.
    - Add your deployed domain (e.g. `your-app.vercel.app`) so Google Sign-In popups work on production URLs.
+4. *(Optional)* **Use Environment Variables Instead of `firebase-applet-config.json`**:
+   - If you prefer not to commit `firebase-applet-config.json` to GitHub, add the `VITE_FIREBASE_*` variables listed in `.env.example` inside **Vercel → Project Settings → Environment Variables**.
 
 ---
 
 ## Security & API Key Notes
 
 - **OAuth Access Tokens**: Google Workspace OAuth tokens are held strictly in memory and are never written to `localStorage` or `sessionStorage`.
-- **Firebase Web `apiKey` (`firebase-applet-config.json`)**: Firebase web API keys are public project identifiers required by the browser SDK, not private credentials. As a best practice for public repositories, restrict the key in **Google Cloud Console → APIs & Services → Credentials** using **HTTP referrer restrictions** (allowing only your deployed domain and `localhost`) and **API restrictions** (limiting the key to Identity Toolkit / Token Service APIs).
+- **Firebase Web `apiKey`**: Firebase web API keys are public project identifiers required by the browser SDK, not private server secrets. To avoid GitHub secret-scanning alerts and isolate usage, move the config values into Vercel `VITE_FIREBASE_*` environment variables, remove `firebase-applet-config.json` from GitHub, and create a separate browser key in **Google Cloud Console → APIs & Services → Credentials** restricted by **HTTP referrers** (your Vercel domain + `localhost`) and **API restrictions** (Identity Toolkit / Token Service APIs).
 
 ---
 

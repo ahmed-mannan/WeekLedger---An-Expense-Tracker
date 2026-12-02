@@ -120,17 +120,17 @@ export function QuickLogForm({
   return (
     <section
       aria-labelledby="quick-log-heading"
-      className="bg-white dark:bg-[#111113] border border-zinc-200/90 dark:border-zinc-800 rounded-2xl p-5 sm:p-6"
+      className="wl-card p-5 sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2
             id="quick-log-heading"
-            className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-50"
+            className="text-base sm:text-lg font-semibold wl-text"
           >
             {editingTransaction ? 'Edit Sheet Entry' : 'Log Entry'}
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-0.5 text-xs wl-text-muted">
             Saves directly to your Google Sheet
           </p>
         </div>
@@ -145,7 +145,7 @@ export function QuickLogForm({
               setType('Expense');
               setCategory('Food');
             }}
-            className="min-h-[40px] px-3 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-3 text-xs font-medium wl-btn-secondary whitespace-nowrap shrink-0"
           >
             Cancel Edit
           </button>
@@ -155,21 +155,21 @@ export function QuickLogForm({
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         {/* Entry Type Toggle */}
         <div>
-          <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+          <span className="block text-xs font-medium wl-text-muted mb-1.5">
             Entry Type
           </span>
           <div
             role="group"
             aria-label="Entry type"
-            className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 rounded-xl"
+            className="grid grid-cols-2 gap-1 p-1 wl-muted-group"
           >
             <button
               type="button"
               onClick={() => handleTypeSwitch('Expense')}
-              className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] text-sm font-medium transition-colors whitespace-nowrap ${
                 type === 'Expense'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  ? 'wl-tab-active shadow-xs'
+                  : 'wl-tab-inactive'
               }`}
             >
               Expense
@@ -177,10 +177,10 @@ export function QuickLogForm({
             <button
               type="button"
               onClick={() => handleTypeSwitch('Income')}
-              className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] text-sm font-medium transition-colors whitespace-nowrap ${
                 type === 'Income'
-                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  ? 'wl-tab-active shadow-xs'
+                  : 'wl-tab-inactive'
               }`}
             >
               Income
@@ -193,13 +193,13 @@ export function QuickLogForm({
           <div className="min-w-0">
             <label
               htmlFor="entry-date"
-              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+              className="block text-xs font-medium wl-text-muted mb-1.5"
             >
               Date
             </label>
             <div className="relative min-w-0">
               <Calendar
-                className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 wl-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -207,12 +207,12 @@ export function QuickLogForm({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full max-w-full min-w-0 box-border min-h-[44px] pl-10 pr-3 py-2 text-sm tabular-nums text-zinc-900 dark:text-zinc-50 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-600/15"
+                className="w-full max-w-full min-w-0 box-border min-h-[44px] pl-10 pr-3 py-2 text-sm tabular-nums wl-input"
                 required
               />
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs wl-text-muted">
+              <span className="font-semibold wl-accent-text">
                 Week Num {weekInfo.weekNumber}
               </span>
               <span aria-hidden="true">·</span>
@@ -224,7 +224,7 @@ export function QuickLogForm({
           <div className="min-w-0">
             <label
               htmlFor="entry-category"
-              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+              className="block text-xs font-medium wl-text-muted mb-1.5"
             >
               {type === 'Expense' ? 'Expense Type' : 'Income Type'}
             </label>
@@ -234,7 +234,7 @@ export function QuickLogForm({
               onChange={(e) =>
                 setCategory(e.target.value as TransactionCategory)
               }
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-50 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-600/15"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm wl-input"
             >
               {categoryOptions.map((cat) => (
                 <option key={cat} value={cat}>
@@ -242,7 +242,7 @@ export function QuickLogForm({
                 </option>
               ))}
             </select>
-            <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1.5 text-xs wl-text-muted">
               {type === 'Expense'
                 ? `In-app rule: ${bucket} bucket`
                 : category === 'Home Allowance'
@@ -257,12 +257,12 @@ export function QuickLogForm({
           <div>
             <label
               htmlFor="entry-amount"
-              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+              className="block text-xs font-medium wl-text-muted mb-1.5"
             >
               {type === 'Expense' ? 'Expense Amount' : 'Income Amount'}
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-zinc-500 dark:text-zinc-400 pointer-events-none">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium wl-text-muted pointer-events-none">
                 {currencySymbol}
               </span>
               <input
@@ -273,7 +273,7 @@ export function QuickLogForm({
                 placeholder="0"
                 value={amountStr}
                 onChange={(e) => handleAmountChange(e.target.value)}
-                className="w-full min-h-[44px] pl-9 pr-3.5 py-2 text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-50 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-600/15"
+                className="w-full min-h-[44px] pl-9 pr-3.5 py-2 text-sm font-medium tabular-nums wl-input"
                 required
               />
             </div>
@@ -283,10 +283,10 @@ export function QuickLogForm({
           <div>
             <label
               htmlFor="entry-note"
-              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
+              className="block text-xs font-medium wl-text-muted mb-1.5"
             >
               Note{' '}
-              <span className="text-zinc-400 dark:text-zinc-500 font-normal">
+              <span className="wl-text-muted font-normal opacity-80">
                 (optional)
               </span>
             </label>
@@ -301,7 +301,7 @@ export function QuickLogForm({
               }
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-50 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-600/15"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm wl-input"
             />
           </div>
         </div>
@@ -318,7 +318,7 @@ export function QuickLogForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full min-h-[46px] px-4 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-zinc-950 active:scale-[0.99] rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          className="w-full min-h-[46px] px-4 py-2.5 text-sm font-semibold wl-btn-primary flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
         >
           {isSubmitting ? (
             'Saving to Google Sheets...'

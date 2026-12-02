@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   ArrowLeft,
+  Check,
+  ChevronDown,
   ExternalLink,
   LayoutDashboard,
   List,
   Menu,
   Moon,
+  Palette,
   RefreshCw,
   Settings as SettingsIcon,
   Sun,
@@ -41,7 +44,9 @@ import {
   findOrCreateTrackerSpreadsheet,
   loadSheetData,
   migrateLegacySheetTo8Columns,
+  sanitizeSpreadsheetUrl,
   saveSettingsToSheet,
+  SheetNotFoundError,
   updateTransactionRow,
 } from './lib/googleSheets';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
@@ -51,6 +56,12 @@ import { MonthlySummarySection } from './components/MonthlySummarySection';
 import { TransactionLedger } from './components/TransactionLedger';
 import { SettingsView } from './components/SettingsView';
 import { ConfirmModal } from './components/ConfirmModal';
+import {
+  applyVisualTheme,
+  loadSavedVisualTheme,
+  VISUAL_THEMES,
+  VisualThemeId,
+} from './lib/themes';
 
 type AppPage = 'dashboard' | 'transactions' | 'settings';
 
@@ -69,6 +80,21 @@ interface CachedSheetSnapshot {
   sheetMeta: SheetMetadata | null;
   transactions: Transaction[];
   settings: AppSettings;
+  lastSyncedAt?: number;
+}
+
+function formatLastSynced(ts: number | null): string | null {
+  if (!ts || !Number.isFinite(ts)) return null;
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 45) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ts).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 function loadInitialRatio(): BudgetRatio {
@@ -94,7 +120,33 @@ function readLocalSnapshot(uid: string): CachedSheetSnapshot | null {
   try {
     const raw = localStorage.getItem(`${DATA_CACHE_PREFIX}${uid}`);
     if (!raw) return null;
-    return JSON.parse(raw) as CachedSheetSnapshot;
+    const parsed = JSON.parse(raw) as Partial<CachedSheetSnapshot>;
+    if (!Array.isArray(parsed?.transactions) || !parsed?.settings) {
+      return null;
+    }
+    const rawMeta = parsed.sheetMeta;
+    const meta =
+      rawMeta &&
+      typeof rawMeta.spreadsheetId === 'string' &&
+      rawMeta.spreadsheetId.trim().length > 0
+        ? {
+            ...rawMeta,
+            spreadsheetUrl: sanitizeSpreadsheetUrl(
+              rawMeta.spreadsheetUrl,
+              rawMeta.spreadsheetId
+            ),
+          }
+        : null;
+    return {
+      sheetMeta: meta,
+      transactions: parsed.transactions,
+      settings: parsed.settings,
+      lastSyncedAt:
+        typeof parsed.lastSyncedAt === 'number' &&
+        Number.isFinite(parsed.lastSyncedAt)
+          ? parsed.lastSyncedAt
+          : undefined,
+    };
   } catch {
     return null;
   }
@@ -120,6 +172,9 @@ export default function App() {
   const [isDark, setIsDark] = useState<boolean>(() =>
     document.documentElement.classList.contains('dark')
   );
+  const [visualTheme, setVisualTheme] = useState<VisualThemeId>(
+    loadSavedVisualTheme
+  );
   const [budgetRatio, setBudgetRatio] = useState<BudgetRatio>(loadInitialRatio);
 
   const [user, setUser] = useState<User | null>(null);
@@ -138,9 +193,11 @@ export default function App() {
   const [isLoadingSheet, setIsLoadingSheet] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
 
   const [activePage, setActivePage] = useState<AppPage>('dashboard');
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [themePickerOpen, setThemePickerOpen] = useState<boolean>(false);
 
   const currentYearMonth = getCurrentYearMonth();
   const [summaryMonth, setSummaryMonth] = useState<string>(currentYearMonth);
@@ -150,6 +207,11 @@ export default function App() {
   const [isConfirmingAction, setIsConfirmingAction] = useState<boolean>(false);
 
   const logFormRef = useRef<HTMLDivElement | null>(null);
+  const sheetMetaRef = useRef<SheetMetadata | null>(null);
+
+  useEffect(() => {
+    sheetMetaRef.current = sheetMeta;
+  }, [sheetMeta]);
 
   const toggleTheme = () => {
     setIsDark((prev) => {
@@ -164,6 +226,11 @@ export default function App() {
     });
   };
 
+  const handleSelectVisualTheme = (nextTheme: VisualThemeId) => {
+    setVisualTheme(nextTheme);
+    applyVisualTheme(nextTheme);
+  };
+
   const handleChangeRatio = (next: BudgetRatio) => {
     setBudgetRatio(next);
     try {
@@ -174,24 +241,58 @@ export default function App() {
   };
 
   const bootstrapAndLoadSheet = useCallback(
-    async (token: string, uid: string) => {
+    async (
+      token: string,
+      uid: string,
+      knownMeta?: SheetMetadata | null
+    ) => {
       setIsLoadingSheet(true);
       setSyncError(null);
       try {
-        const meta = await findOrCreateTrackerSpreadsheet(token);
-        const data = await loadSheetData(
-          token,
-          meta.spreadsheetId,
-          meta.schemaVersion
-        );
+        let meta = knownMeta ?? sheetMetaRef.current;
+        let data: { transactions: Transaction[]; settings: AppSettings };
+
+        if (meta?.spreadsheetId) {
+          // Fast-path: 1 direct Sheets batchGet call instead of 4+ sequential Drive/tab calls
+          try {
+            data = await loadSheetData(
+              token,
+              meta.spreadsheetId,
+              meta.schemaVersion
+            );
+          } catch (fastErr) {
+            if (fastErr instanceof SheetNotFoundError) {
+              meta = await findOrCreateTrackerSpreadsheet(token);
+              data = await loadSheetData(
+                token,
+                meta.spreadsheetId,
+                meta.schemaVersion
+              );
+            } else {
+              throw fastErr;
+            }
+          }
+        } else {
+          meta = await findOrCreateTrackerSpreadsheet(token);
+          data = await loadSheetData(
+            token,
+            meta.spreadsheetId,
+            meta.schemaVersion
+          );
+        }
+
+        const syncedTs = Date.now();
+        sheetMetaRef.current = meta;
         setSheetMeta(meta);
         setTransactions(data.transactions);
         setSettings(data.settings);
+        setLastSyncedAt(syncedTs);
         setNeedsSheetSyncAuth(false);
         writeLocalSnapshot(uid, {
           sheetMeta: meta,
           transactions: data.transactions,
           settings: data.settings,
+          lastSyncedAt: syncedTs,
         });
       } catch (err) {
         if (err instanceof AuthExpiredError) {
@@ -217,7 +318,19 @@ export default function App() {
         setUser(authedUser);
         setNeedsSheetSyncAuth(false);
         setAuthInitialized(true);
-        void bootstrapAndLoadSheet(token, authedUser.uid);
+        const cached = readLocalSnapshot(authedUser.uid);
+        if (cached) {
+          sheetMetaRef.current = cached.sheetMeta;
+          setSheetMeta(cached.sheetMeta);
+          setTransactions(cached.transactions);
+          setSettings(cached.settings);
+          setLastSyncedAt(cached.lastSyncedAt ?? null);
+        }
+        void bootstrapAndLoadSheet(
+          token,
+          authedUser.uid,
+          cached?.sheetMeta ?? null
+        );
       },
       (maybeUser) => {
         setUser(maybeUser);
@@ -226,13 +339,16 @@ export default function App() {
           // User login is saved via Firebase persistence! Restore non-token local snapshot immediately.
           const cached = readLocalSnapshot(maybeUser.uid);
           if (cached) {
+            sheetMetaRef.current = cached.sheetMeta;
             setSheetMeta(cached.sheetMeta);
             setTransactions(cached.transactions);
             setSettings(cached.settings);
+            setLastSyncedAt(cached.lastSyncedAt ?? null);
           }
           setNeedsSheetSyncAuth(true);
         } else {
           setNeedsSheetSyncAuth(false);
+          setLastSyncedAt(null);
         }
       }
     );
@@ -240,7 +356,10 @@ export default function App() {
   }, [bootstrapAndLoadSheet]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen) {
+      setThemePickerOpen(false);
+      return;
+    }
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false);
     };
@@ -259,9 +378,37 @@ export default function App() {
     meta: SheetMetadata;
   } | null> => {
     const existingToken = getAccessToken();
-    if (existingToken && user && sheetMeta) {
-      return { token: existingToken, uid: user.uid, meta: sheetMeta };
+    const knownMeta = sheetMetaRef.current;
+
+    if (existingToken && user) {
+      if (knownMeta) {
+        return { token: existingToken, uid: user.uid, meta: knownMeta };
+      }
+      setIsLoadingSheet(true);
+      setSyncError(null);
+      try {
+        const meta = await findOrCreateTrackerSpreadsheet(existingToken);
+        sheetMetaRef.current = meta;
+        setSheetMeta(meta);
+        return { token: existingToken, uid: user.uid, meta };
+      } catch (err) {
+        if (err instanceof AuthExpiredError) {
+          clearAccessToken();
+          setNeedsSheetSyncAuth(true);
+        } else {
+          setSyncError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to locate your Google Sheet.'
+          );
+          return null;
+        }
+      } finally {
+        setIsLoadingSheet(false);
+      }
     }
+
+    if (isLoggingIn) return null;
 
     setIsLoggingIn(true);
     setAuthError(null);
@@ -276,9 +423,10 @@ export default function App() {
       setUser(result.user);
       setNeedsSheetSyncAuth(false);
 
-      let activeMeta = sheetMeta;
+      let activeMeta = sheetMetaRef.current;
       if (!activeMeta) {
         activeMeta = await findOrCreateTrackerSpreadsheet(result.accessToken);
+        sheetMetaRef.current = activeMeta;
         setSheetMeta(activeMeta);
       }
 
@@ -298,6 +446,7 @@ export default function App() {
   };
 
   const handleInitialLogin = async () => {
+    if (isLoggingIn) return;
     setIsLoggingIn(true);
     setAuthError(null);
     setSyncError(null);
@@ -322,30 +471,34 @@ export default function App() {
       clearLocalSnapshot(user.uid);
     }
     await logout();
+    sheetMetaRef.current = null;
     setUser(null);
     setNeedsSheetSyncAuth(false);
     setSheetMeta(null);
     setTransactions([]);
+    setLastSyncedAt(null);
     setEditingTx(null);
     setActivePage('dashboard');
     setMenuOpen(false);
   };
 
   const refreshFromSheet = async () => {
+    if (isLoggingIn || isLoadingSheet) return;
     const session = await ensureLiveToken();
     if (!session) return;
-    await bootstrapAndLoadSheet(session.token, session.uid);
+    await bootstrapAndLoadSheet(session.token, session.uid, session.meta);
   };
 
   const handleCreateTransaction = async (
     input: NewTransactionInput
   ): Promise<boolean> => {
-    const session = await ensureLiveToken();
-    if (!session) return false;
-
+    if (isSubmitting || isLoggingIn) return false;
     setIsSubmitting(true);
     setSyncError(null);
     try {
+      const session = await ensureLiveToken();
+      if (!session) return false;
+
       await appendTransaction(
         session.token,
         session.meta.spreadsheetId,
@@ -357,12 +510,15 @@ export default function App() {
         session.meta.spreadsheetId,
         session.meta.schemaVersion
       );
+      const syncedTs = Date.now();
       setTransactions(data.transactions);
       setSettings(data.settings);
+      setLastSyncedAt(syncedTs);
       writeLocalSnapshot(session.uid, {
         sheetMeta: session.meta,
         transactions: data.transactions,
         settings: data.settings,
+        lastSyncedAt: syncedTs,
       });
 
       const weekInfo = getWeekInfoForDate(input.date);
@@ -422,11 +578,14 @@ export default function App() {
           session.meta.spreadsheetId,
           pendingConfirm.nextSettings
         );
+        const syncedTs = Date.now();
         setSettings(pendingConfirm.nextSettings);
+        setLastSyncedAt(syncedTs);
         writeLocalSnapshot(session.uid, {
           sheetMeta: session.meta,
           transactions,
           settings: pendingConfirm.nextSettings,
+          lastSyncedAt: syncedTs,
         });
       } else if (pendingConfirm.kind === 'migrate') {
         await migrateLegacySheetTo8Columns(
@@ -438,17 +597,21 @@ export default function App() {
           ...session.meta,
           schemaVersion: 'v2-8col',
         };
+        sheetMetaRef.current = updatedMeta;
         setSheetMeta(updatedMeta);
         const data = await loadSheetData(
           session.token,
           updatedMeta.spreadsheetId,
           'v2-8col'
         );
+        const syncedTs = Date.now();
         setTransactions(data.transactions);
+        setLastSyncedAt(syncedTs);
         writeLocalSnapshot(session.uid, {
           sheetMeta: updatedMeta,
           transactions: data.transactions,
           settings: data.settings,
+          lastSyncedAt: syncedTs,
         });
       }
 
@@ -461,11 +624,14 @@ export default function App() {
           session.meta.spreadsheetId,
           session.meta.schemaVersion
         );
+        const syncedTs = Date.now();
         setTransactions(data.transactions);
+        setLastSyncedAt(syncedTs);
         writeLocalSnapshot(session.uid, {
           sheetMeta: session.meta,
           transactions: data.transactions,
           settings: data.settings,
+          lastSyncedAt: syncedTs,
         });
       }
       setPendingConfirm(null);
@@ -510,10 +676,8 @@ export default function App() {
 
   if (!authInitialized) {
     return (
-      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#09090B] flex items-center justify-center p-6">
-        <div className="text-sm text-zinc-500 dark:text-zinc-400">
-          Initializing session...
-        </div>
+      <div className="min-h-screen wl-canvas flex items-center justify-center p-6">
+        <div className="text-sm wl-text-muted">Initializing session...</div>
       </div>
     );
   }
@@ -521,9 +685,9 @@ export default function App() {
   // Only show Sign-In screen when user is truly signed out (user === null)
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#09090B] flex flex-col">
-        <header className="w-full bg-white dark:bg-[#111113] border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
-          <span className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap">
+      <div className="min-h-screen wl-canvas flex flex-col">
+        <header className="w-full wl-header px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
+          <span className="text-lg font-bold tracking-tight wl-text whitespace-nowrap">
             WeekLedger
           </span>
           <div className="flex items-center gap-2 shrink-0">
@@ -531,7 +695,7 @@ export default function App() {
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl wl-nav-inactive transition-colors"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -546,14 +710,14 @@ export default function App() {
         </header>
 
         <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16">
-          <div className="w-full max-w-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 sm:p-10">
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          <div className="w-full max-w-xl wl-card p-6 sm:p-10">
+            <p className="text-xs font-semibold wl-accent-text">
               Google Sheets Student Expense Tracker
             </p>
-            <h1 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 text-balance">
+            <h1 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight wl-text text-balance">
               Simple expense logging, stored cleanly in Google Sheets.
             </h1>
-            <p className="mt-3 text-sm sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
+            <p className="mt-3 text-sm sm:text-base wl-text-muted leading-relaxed">
               Log your weekly home allowance, bank salary, and daily expenses in
               seconds. Every row is written cleanly to your Google Sheet with
               automatic Sunday-start week numbers.
@@ -582,9 +746,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#FAFAFA] dark:bg-[#09090B] pb-12">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden wl-canvas pb-12">
       {/* Minimal Top Bar: App Name on left + Theme toggle & 3-line Menu Button on right */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800">
+      <header className="sticky top-0 z-30 wl-header backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
           <button
             type="button"
@@ -592,7 +756,7 @@ export default function App() {
               setActivePage('dashboard');
               setMenuOpen(false);
             }}
-            className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-emerald-600 rounded"
+            className="text-lg font-bold tracking-tight wl-text whitespace-nowrap focus-visible:outline-2 focus-visible:outline-emerald-600 rounded"
           >
             WeekLedger
           </button>
@@ -603,7 +767,7 @@ export default function App() {
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-50 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-600"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl wl-nav-inactive transition-colors focus-visible:outline-2 focus-visible:outline-emerald-600"
             >
               {isDark ? (
                 <Sun className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -617,7 +781,7 @@ export default function App() {
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-700 dark:text-zinc-200 hover:text-zinc-900 dark:hover:text-zinc-50 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-600"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl wl-nav-inactive transition-colors focus-visible:outline-2 focus-visible:outline-emerald-600"
             >
               {menuOpen ? (
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -628,9 +792,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* 3-line Action Bar (Dashboard, Transactions, Settings, Open Sheets) */}
+        {/* 3-line Action Bar (Dashboard, Transactions, Settings, Themes, Open Sheets) */}
         {menuOpen && (
-          <div className="border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] shadow-sm">
+          <div className="border-t wl-dropdown-bar shadow-sm">
             <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
@@ -638,10 +802,10 @@ export default function App() {
                   setActivePage('dashboard');
                   setMenuOpen(false);
                 }}
-                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
                   activePage === 'dashboard'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    ? 'wl-nav-active'
+                    : 'wl-nav-inactive'
                 }`}
               >
                 <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
@@ -654,10 +818,10 @@ export default function App() {
                   setActivePage('transactions');
                   setMenuOpen(false);
                 }}
-                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
                   activePage === 'transactions'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    ? 'wl-nav-active'
+                    : 'wl-nav-inactive'
                 }`}
               >
                 <List className="w-4 h-4" aria-hidden="true" />
@@ -670,14 +834,32 @@ export default function App() {
                   setActivePage('settings');
                   setMenuOpen(false);
                 }}
-                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
                   activePage === 'settings'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    ? 'wl-nav-active'
+                    : 'wl-nav-inactive'
                 }`}
               >
                 <SettingsIcon className="w-4 h-4" aria-hidden="true" />
                 <span>Settings</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setThemePickerOpen((prev) => !prev)}
+                aria-expanded={themePickerOpen}
+                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                  themePickerOpen ? 'wl-nav-active' : 'wl-nav-inactive'
+                }`}
+              >
+                <Palette className="w-4 h-4" aria-hidden="true" />
+                <span>Themes</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    themePickerOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
 
               {sheetMeta && (
@@ -686,13 +868,74 @@ export default function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setMenuOpen(false)}
-                  className="min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-zinc-950 rounded-xl inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                  className="min-h-[44px] px-4 py-2 text-sm font-semibold wl-btn-primary inline-flex items-center gap-2 whitespace-nowrap"
                 >
                   <span>Open Sheets</span>
                   <ExternalLink className="w-4 h-4" aria-hidden="true" />
                 </a>
               )}
             </div>
+
+            {/* Inline Theme Picker inside the 3-line Menu Bar (No extra page) */}
+            {themePickerOpen && (
+              <div className="border-t wl-divider">
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <span className="text-xs font-medium wl-text-muted whitespace-nowrap">
+                    Choose Theme
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="App visual themes"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    {VISUAL_THEMES.map((option) => {
+                      const isSelected = visualTheme === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => handleSelectVisualTheme(option.id)}
+                          className={`min-h-[40px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+                            isSelected
+                              ? 'wl-nav-active ring-1 ring-current/25'
+                              : 'wl-btn-secondary'
+                          }`}
+                        >
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 16 16"
+                            className="shrink-0 rounded-full border border-black/15 dark:border-white/20"
+                            aria-hidden="true"
+                          >
+                            <rect
+                              x="0"
+                              y="0"
+                              width="8"
+                              height="16"
+                              fill={option.swatchPrimary}
+                            />
+                            <rect
+                              x="8"
+                              y="0"
+                              width="8"
+                              height="16"
+                              fill={option.swatchAccent}
+                            />
+                          </svg>
+                          <span>{option.label}</span>
+                          {isSelected && (
+                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </header>
@@ -700,11 +943,14 @@ export default function App() {
       <main className="max-w-5xl mx-auto px-3.5 sm:px-6 pt-5 sm:pt-6 space-y-5 sm:space-y-6 min-w-0">
         {/* Non-blocking Sheet Sync Prompt after page reload (login itself stays saved!) */}
         {needsSheetSyncAuth && (
-          <div className="bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 min-w-0">
-              <span className="font-semibold text-zinc-900 dark:text-zinc-50">
+          <div className="wl-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm wl-text-muted min-w-0">
+              <span className="font-semibold wl-text">
                 Signed in as {user.email}.
               </span>{' '}
+              {formatLastSynced(lastSyncedAt)
+                ? `Showing cached data (${formatLastSynced(lastSyncedAt)}). `
+                : ''}
               Tap Sync Sheet to fetch latest Google Sheets updates (or log a new
               entry directly to reconnect automatically).
             </div>
@@ -712,7 +958,7 @@ export default function App() {
               type="button"
               onClick={refreshFromSheet}
               disabled={isLoggingIn || isLoadingSheet}
-              className="min-h-[40px] px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-zinc-950 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-60"
+              className="min-h-[40px] px-3.5 py-1.5 text-xs font-semibold wl-btn-primary inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto disabled:opacity-60"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
@@ -736,9 +982,10 @@ export default function App() {
             <button
               type="button"
               onClick={refreshFromSheet}
-              className="min-h-[36px] px-3 py-1 text-xs font-medium bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-800 rounded-lg hover:bg-rose-100/50 dark:hover:bg-rose-900/40 transition-colors shrink-0"
+              disabled={isLoggingIn || isLoadingSheet}
+              className="min-h-[36px] px-3 py-1 text-xs font-medium bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-800 rounded-lg hover:bg-rose-100/50 dark:hover:bg-rose-900/40 transition-colors shrink-0 disabled:opacity-60"
             >
-              Retry Sync
+              {isLoggingIn || isLoadingSheet ? 'Retrying...' : 'Retry Sync'}
             </button>
           </div>
         )}
@@ -771,26 +1018,29 @@ export default function App() {
         {activePage === 'dashboard' && (
           <>
             {/* Welcome + Quick Current Month Summary */}
-            <section className="min-w-0 bg-white dark:bg-[#111113] border border-zinc-200/90 dark:border-zinc-800 rounded-2xl p-4 sm:p-6">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 break-words">
+            <section className="min-w-0 wl-card p-4 sm:p-6">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight wl-text break-words">
                 Welcome, {displayName}
               </h1>
-              <p className="mt-1 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 text-xs sm:text-sm wl-text-muted">
                 Quick summary for {currentMonthSummary.monthLabel}
+                {formatLastSynced(lastSyncedAt)
+                  ? ` · Synced ${formatLastSynced(lastSyncedAt)}`
+                  : ''}
               </p>
 
-              <div className="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-3 gap-4 min-w-0">
+              <div className="mt-4 pt-4 border-t wl-divider grid grid-cols-1 sm:grid-cols-3 gap-4 min-w-0">
                 <div className="min-w-0">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  <span className="text-xs font-medium wl-text-muted">
                     Total Income
                   </span>
-                  <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+                  <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums wl-accent-text">
                     {formatCurrency(
                       currentMonthSummary.monthIncome,
                       settings.currencySymbol
                     )}
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-0.5 text-xs wl-text-muted tabular-nums">
                     Home{' '}
                     {formatCurrency(
                       currentMonthSummary.monthHomeAllowance,
@@ -805,16 +1055,16 @@ export default function App() {
                 </div>
 
                 <div className="min-w-0">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  <span className="text-xs font-medium wl-text-muted">
                     Total Spend
                   </span>
-                  <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50">
+                  <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums wl-text">
                     {formatCurrency(
                       currentMonthSummary.monthExpenses,
                       settings.currencySymbol
                     )}
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-0.5 text-xs wl-text-muted tabular-nums">
                     Needs{' '}
                     {formatCurrency(
                       currentMonthSummary.monthNeedsSpend,
@@ -829,14 +1079,14 @@ export default function App() {
                 </div>
 
                 <div className="min-w-0">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  <span className="text-xs font-medium wl-text-muted">
                     Balance Left
                   </span>
                   <div
                     className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${
                       currentMonthSummary.monthNetBalance < 0
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-zinc-900 dark:text-zinc-50'
+                        ? 'wl-danger-text'
+                        : 'wl-text'
                     }`}
                   >
                     {formatCurrency(
@@ -844,7 +1094,7 @@ export default function App() {
                       settings.currencySymbol
                     )}
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  <div className="mt-0.5 text-xs wl-text-muted">
                     {currentMonthSummary.monthNetBalance >= 0
                       ? 'Remaining this month'
                       : 'Expenses exceed income'}
@@ -892,7 +1142,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActivePage('dashboard')}
-              className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-50 inline-flex items-center gap-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="min-h-[40px] px-3 py-1.5 text-xs font-medium wl-nav-inactive inline-flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Back to Dashboard</span>
@@ -917,7 +1167,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActivePage('dashboard')}
-              className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-50 inline-flex items-center gap-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="min-h-[40px] px-3 py-1.5 text-xs font-medium wl-nav-inactive inline-flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Back to Dashboard</span>
@@ -928,7 +1178,8 @@ export default function App() {
               userName={user?.displayName ?? ''}
               sheetMeta={sheetMeta}
               settings={settings}
-              isSyncing={isLoadingSheet}
+              isSyncing={isLoadingSheet || isLoggingIn}
+              lastSyncedLabel={formatLastSynced(lastSyncedAt)}
               onSyncNow={refreshFromSheet}
               onRequestSaveCurrency={(next) =>
                 setPendingConfirm({ kind: 'settings', nextSettings: next })
